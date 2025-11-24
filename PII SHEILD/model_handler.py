@@ -1,7 +1,13 @@
 """
-PII Shield - Advanced Model Handler v4.2
+PII Shield - Advanced Model Handler v4.3
 Complete version with LLM restore functionality
 Session-based restoration with persistent storage
+
+v4.3 Changes:
+- Added blocklist filter for common label words (Phone, Email, etc.)
+- Added UK-specific patterns (postcodes, student refs, phone with spaces)
+- Improved word boundary validation to prevent partial matches
+- Better entity filtering to reduce false positives
 """
 
 import torch
@@ -50,6 +56,28 @@ class AdvancedModelHandler:
         
         self.regex_patterns = self._build_patterns()
         self.contextual_keywords = self._build_contextual_keywords()
+
+        # Blocklist: common label words that should NOT be detected as PII
+        self.label_blocklist = {
+            'phone', 'email', 'address', 'name', 'date', 'dob', 'ssn', 'passport',
+            'number', 'id', 'account', 'reference', 'ref', 'mobile', 'cell',
+            'contact', 'telephone', 'fax', 'birth', 'birthday', 'full name',
+            'first name', 'last name', 'surname', 'given name', 'mail', 'e-mail',
+            'zip', 'postal', 'code', 'pin', 'city', 'state', 'country'
+        }
+
+        # Minimum length requirements by entity type
+        self.min_length_by_type = {
+            'person': 3,
+            'email': 5,
+            'phone': 7,
+            'address': 10,
+            'ssn': 9,
+            'credit card': 13,
+            'date': 6,
+            'passport': 6,
+            'bank account': 5,
+        }
 
     def _load_sessions(self) -> Dict:
         """Load sessions from disk"""
@@ -196,6 +224,38 @@ class AdvancedModelHandler:
                 'label': 'bank account',
                 'flags': re.IGNORECASE
             },
+            # UK-specific patterns
+            'uk_postcode': {
+                'pattern': r'\b[A-Z]{1,2}\d{1,2}[A-Z]?\s*\d[A-Z]{2}\b',
+                'priority': 1,
+                'confidence': 0.95,
+                'label': 'zip code',
+            },
+            'uk_phone_spaced': {
+                'pattern': r'\b(?:\+44\s*)?(?:0?\s*)?7\d{3}\s*\d{3}\s*\d{3}\b',
+                'priority': 1,
+                'confidence': 0.96,
+                'label': 'phone',
+            },
+            'uk_national_id': {
+                'pattern': r'\b\d{4}\s+\d{3}\s+\d{4}\b',
+                'priority': 1,
+                'confidence': 0.94,
+                'label': 'social security',
+            },
+            # Reference numbers (should NOT be passport)
+            'student_ref': {
+                'pattern': r'\b[A-Z]{2,4}-\d{6,10}\b',
+                'priority': 0,  # High priority to override passport
+                'confidence': 0.97,
+                'label': 'reference number',
+            },
+            'exam_id': {
+                'pattern': r'\b[A-Z]{3,5}-\d{5,7}\b',
+                'priority': 0,
+                'confidence': 0.96,
+                'label': 'reference number',
+            },
         }
     
     def _build_contextual_keywords(self) -> Dict[str, List[str]]:
@@ -234,31 +294,78 @@ class AdvancedModelHandler:
             print(f"[MODEL] ✗ Error: {e}")
             raise
     
+    def _is_blocklisted(self, entity: Dict) -> bool:
+        """Check if entity text is a blocklisted label word"""
+        text = entity.get('text', '').lower().strip(':').strip()
+        # Check exact match
+        if text in self.label_blocklist:
+            return True
+        # Check if text is just a label word with punctuation
+        cleaned = re.sub(r'[^\w\s]', '', text).strip()
+        if cleaned in self.label_blocklist:
+            return True
+        return False
+
+    def _meets_min_length(self, entity: Dict) -> bool:
+        """Check if entity meets minimum length for its type"""
+        label = entity.get('label', '').lower()
+        text = entity.get('text', '')
+        min_len = self.min_length_by_type.get(label, 2)
+        return len(text) >= min_len
+
+    def _filter_entities(self, entities: List[Dict]) -> List[Dict]:
+        """Filter out false positives"""
+        filtered = []
+        for entity in entities:
+            # Skip blocklisted words
+            if self._is_blocklisted(entity):
+                print(f"[FILTER] Skipping blocklisted: '{entity['text']}'")
+                continue
+
+            # Skip entities that don't meet minimum length
+            if not self._meets_min_length(entity):
+                print(f"[FILTER] Skipping too short: '{entity['text']}' for {entity['label']}")
+                continue
+
+            # Skip entities that are just numbers less than 4 digits (likely not PII)
+            if entity['text'].isdigit() and len(entity['text']) < 4:
+                print(f"[FILTER] Skipping short number: '{entity['text']}'")
+                continue
+
+            filtered.append(entity)
+
+        return filtered
+
     def detect_pii(self, text: str, labels: List[str] = None, threshold: float = 0.15) -> List[Dict]:
-        """Multi-layer PII detection"""
+        """Multi-layer PII detection with filtering"""
         if not text or not text.strip():
             return []
-        
+
         try:
             print(f"[DETECT] Processing {len(text)} characters")
-            
+
             regex_entities = self._detect_with_regex(text)
             print(f"[REGEX] Found {len(regex_entities)} entities")
-            
+
             context_entities = self._detect_with_context(text)
             print(f"[CONTEXT] Found {len(context_entities)} entities")
-            
+
             ai_entities = []
             if self.is_loaded:
                 ai_entities = self._detect_with_ai(text, labels, threshold)
                 print(f"[AI] Found {len(ai_entities)} entities")
-            
+
             all_entities = self._smart_merge(text, regex_entities, context_entities, ai_entities)
-            all_entities = sorted(all_entities, key=lambda x: x['start'])
-            
-            print(f"[DETECT] ✓ Total: {len(all_entities)} entities")
-            return all_entities
-            
+
+            # Apply filtering to remove false positives
+            filtered_entities = self._filter_entities(all_entities)
+            print(f"[FILTER] Kept {len(filtered_entities)}/{len(all_entities)} entities after filtering")
+
+            filtered_entities = sorted(filtered_entities, key=lambda x: x['start'])
+
+            print(f"[DETECT] ✓ Total: {len(filtered_entities)} entities")
+            return filtered_entities
+
         except Exception as e:
             print(f"[DETECT] ✗ Error: {e}")
             return []
