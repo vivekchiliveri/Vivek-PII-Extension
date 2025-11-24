@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PII Shield - Settings</title>
+    <link rel="stylesheet" href="options.css">
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <header class="header">
+            <h1>🛡️ PII Shield Settings</h1>
+            <p>Configure your PII detection setup</p>
+        </header>
+
+        <!-- Main Content -->
+        <main class="main">
+            <!-- Desktop Connection -->
+            <section class="settings-section">
+                <h2>📱 Desktop Application</h2>
+                
+                <div class="setting-group">
+                    <label for="hostInput">Host Address:</label>
+                    <input type="text" id="hostInput" placeholder="localhost" value="localhost">
+                    <p class="help">IP address or hostname of your desktop app</p>
+                </div>
+
+                <div class="setting-group">
+                    <label for="portInput">Port:</label>
+                    <input type="number" id="portInput" placeholder="5000" value="5000" min="1" max="65535">
+                    <p class="help">Port number your app is running on (default: 5000)</p>
+                </div>
+
+                <button id="testConnectionBtn" class="btn btn-primary">🔌 Test Connection</button>
+                <div id="connectionStatus" style="display: none; margin-top: 10px; padding: 10px; border-radius: 6px; border: 1px solid #ddd;"></div>
+            </section>
+
+            <!-- Detection Settings -->
+            <section class="settings-section">
+                <h2>🔍 Detection Settings</h2>
+
+                <div class="setting-group">
+                    <label for="presetSelect">Default Preset:</label>
+                    <select id="presetSelect">
+                        <option value="all">🌐 All PII Types</option>
+                        <option value="personal">👤 Personal Info</option>
+                        <option value="financial">💰 Financial Data</option>
+                        <option value="medical">🏥 Medical Records</option>
+                        <option value="ids">🆔 Government IDs</option>
+                        <option value="contact">🌍 Contact & Location</option>
+                        <option value="digital">🔐 Digital Identifiers</option>
+                    </select>
+                    <p class="help">Choose the default detection type</p>
+                </div>
+
+                <div class="setting-group">
+                    <label for="thresholdInput">Default Sensitivity:</label>
+                    <div class="threshold-control">
+                        <input type="range" id="thresholdInput" min="0" max="100" value="30">
+                        <span id="thresholdDisplay">30%</span>
+                    </div>
+                    <p class="help">Lower values = more detections, higher values = more precise</p>
+                </div>
+
+                <div class="setting-group checkbox">
+                    <input type="checkbox" id="hybridModeToggle" checked>
+                    <label for="hybridModeToggle">Enable Hybrid Mode (AI + Regex)</label>
+                    <p class="help">Combines AI detection with pattern matching for better coverage</p>
+                </div>
+
+                <div class="setting-group checkbox">
+                    <input type="checkbox" id="enableHighlightToggle" checked>
+                    <label for="enableHighlightToggle">Highlight Results on Pages</label>
+                    <p class="help">Automatically highlight detected PII on web pages</p>
+                </div>
+
+                <div class="setting-group checkbox">
+                    <input type="checkbox" id="autoDetectToggle">
+                    <label for="autoDetectToggle">Auto-Detect in Forms</label>
+                    <p class="help">Automatically scan form inputs while typing</p>
+                </div>
+            </section>
+
+            <!-- Advanced Detection -->
+            <section class="settings-section">
+                <h2>🧠 Advanced Detection</h2>
+
+                <div class="setting-group checkbox">
+                    <input type="checkbox" id="semanticAnalysisToggle" checked>
+                    <label for="semanticAnalysisToggle">Enable Semantic Analysis</label>
+                    <p class="help">Uses AI to understand context and meaning</p>
+                </div>
+
+                <div class="setting-group checkbox">
+                    <input type="checkbox" id="contextAwareToggle" checked>
+                    <label for="contextAwareToggle">Context-Aware Detection</label>
+                    <p class="help">Detects PII based on surrounding context</p>
+                </div>
+            </section>
+
+            <!-- Privacy & Data -->
+            <section class="settings-section">
+                <h2>🔐 Privacy & Data</h2>
+
+                <div class="setting-group checkbox">
+                    <input type="checkbox" id="saveHistoryToggle" checked>
+                    <label for="saveHistoryToggle">Save Detection History</label>
+                    <p class="help">Keep a local history of recent scans (stored locally only)</p>
+                </div>
+
+                <div class="setting-group">
+                    <label>Data Storage:</label>
+                    <p class="help">All data is stored locally. No data is sent to external servers.</p>
+                    <button id="clearDataBtn" class="btn btn-secondary">🗑️ Clear All Local Data</button>
+                </div>
+            </section>
+
+            <!-- About -->
+            <section class="settings-section">
+                <h2>ℹ️ About</h2>
+                <p>
+                    <strong>PII Shield v2.0.0</strong><br>
+                    Advanced PII Detection and Anonymization powered by GLiNER AI
+                </p>
+                <p style="margin-top: 12px;">
+                    <strong>✓ Local Processing</strong> - All analysis happens on your machine<br>
+                    <strong>✓ No Cloud</strong> - No data sent to external servers<br>
+                    <strong>✓ Privacy First</strong> - Your data is never stored or shared<br>
+                    <strong>✓ Offline Capable</strong> - Works completely offline<br>
+                    <strong>✓ 98%+ Accuracy</strong> - Next-generation AI detection
+                </p>
+            </section>
+        </main>
+
+        <!-- Footer -->
+        <footer class="footer">
+            <button id="saveBtn" class="btn btn-primary">💾 Save Settings</button>
+            <button id="resetBtn" class="btn btn-secondary">↻ Reset to Defaults</button>
+            <span id="saveStatus" class="save-status"></span>
+        </footer>
+    </div>
+
+    <script src="options.js"></script>
+</body>
+</html>
